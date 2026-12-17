@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createClient, type SupabaseClient, type Session } from '@supabase/supabase-js';
 import { Card } from '@tremor/react';
+import { DotLottieReact, setWasmUrl } from '@lottiefiles/dotlottie-react';
 import Explorer from './Explorer';
 import { Activity, ArrowDownRight, ArrowUpRight, BarChart3, CalendarDays, Check, ChevronDown,
   CircleHelp, Clock3, Database, Layers3, LogOut, MessageCircle, Radio, Send, ShieldCheck,
@@ -12,6 +13,13 @@ const periods = [{ label: 'Todo', hours: 0 }, { label: '1 h', hours: 1 }, { labe
 type Config = { url?: string; anonKey?: string; configured?: boolean };
 type Message = { role: 'user' | 'assistant'; text: string; sources?: Source[] };
 type Range = { from: string; to: string };
+setWasmUrl('/brand/dotlottie-player.wasm');
+
+function AssistantAnimation() {
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return reducedMotion ? <Sparkles size={25} /> :
+    <DotLottieReact src="/brand/chat-assistant.lottie" autoplay loop aria-hidden="true" />;
+}
 
 function Brand() {
   return <div className="brand"><img className="brand-logo" src="/brand/rappi-logo.jpg" alt="" />
@@ -77,7 +85,6 @@ export default function App() {
   const [error, setError] = useState(''); const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState(''); const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState(''); const [signing, setSigning] = useState(false);
-  const [register, setRegister] = useState(false);
   const demo = loaded && !db;
   const range = useMemo(() => custom || (bounds.last && bounds.first ? (hours === 0 ? { from: bounds.first, to: new Date(Date.parse(bounds.last) + 1000).toISOString() } : rangeFor(bounds.last, hours)) : null), [custom, bounds.first, bounds.last, hours]);
   const span = range ? (Date.parse(range.to) - Date.parse(range.from)) / 3600000 : hours;
@@ -140,11 +147,11 @@ export default function App() {
   async function login(e: React.FormEvent) {
     e.preventDefault(); if (!db) return;
     setSigning(true); setLoginError('');
-    const { error } = register
-      ? await db.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } })
-      : await db.auth.signInWithPassword({ email, password });
-    if (error) setLoginError(register ? 'No se pudo crear la cuenta. Revisa el correo y la contraseña.' : 'No se pudo iniciar sesión. Revisa tus credenciales.');
-    else if (register) setLoginError('Revisa tu correo para confirmar la cuenta y después inicia sesión.');
+    const { error } = await db.auth.signInWithPassword({ email: email.trim(), password });
+    if (error) setLoginError(error.code === 'email_not_confirmed'
+      ? 'Confirma tu correo desde el enlace enviado por Supabase y vuelve a ingresar.'
+      : 'No se pudo iniciar sesión. Revisa tus credenciales.');
+    else setPassword('');
     setSigning(false);
   }
   function choosePeriod(h: number) { setHours(h); setCustom(null); setDateOpen(false); }
@@ -164,6 +171,25 @@ export default function App() {
   const status = demo ? 'Demostración' : live === 'connected' ? 'En vivo' : live === 'error' ? 'Sin conexión' : 'Conectando';
   const stats = data?.stats;
   const titleRange = range ? shortDate(range.from) + ' – ' + shortDate(range.to) : 'Sin intervalo';
+  if (!loaded) return <div className="access-screen"><p>Conectando con Rappi Makers…</p></div>;
+  if (!db) return <div className="access-screen"><div className="access-dialog"><Brand />
+    <h1>Conexión no disponible</h1><p>No se pudo conectar al servicio de acceso. Recarga la página para intentarlo de nuevo.</p>
+    <button className="ask-button" onClick={() => window.location.reload()}>Reintentar</button></div></div>;
+  if (!allowed) return <div className="access-screen"><section className="access-dialog" role="dialog" aria-modal="true" aria-labelledby="access-title">
+    <Brand /><div className="access-lock"><ShieldCheck size={23} /></div>
+    <div className="eyebrow">RAPPI MAKERS · ACCESO PRIVADO</div><h1 id="access-title">Ingresar al panel</h1>
+    <p>Inicia sesión para consultar los datos de disponibilidad.</p>
+    {session ? <><p className="error">{loginError || 'Comprobando permisos…'}</p>
+      <button className="ask-button" onClick={() => void db.auth.signOut()}>Cerrar sesión</button></> :
+      <form onSubmit={login}><label>Correo electrónico<input type="email" autoComplete="username" required
+        placeholder="tu correo" value={email} onChange={e => setEmail(e.target.value)} /></label>
+        <label>Contraseña<input type="password" autoComplete="current-password" required
+          placeholder="Tu contraseña" value={password} onChange={e => setPassword(e.target.value)} /></label>
+        {loginError && <p className="error" role="alert">{loginError}</p>}
+        <button className="ask-button" disabled={signing}>{signing ? 'Ingresando…' : 'Iniciar sesión'} <ArrowUpRight size={17} /></button>
+      </form>}
+    <div className="access-foot"><ShieldCheck size={15} /> Acceso protegido por Supabase</div>
+  </section></div>;
   return <div className="app-shell">
     <aside className="sidebar"><Brand /><div className="side-label">ESPACIO DE TRABAJO</div>
       <nav><button className="nav-item active" onClick={() => { setChatOpen(false); setSettings(false); }}><BarChart3 size={19} />Panel general</button>
@@ -181,14 +207,6 @@ export default function App() {
           <button className="ask-button" onClick={() => setChatOpen(true)}><Sparkles size={17} />Consultar IA</button></div>
         {demo && <div className="demo-banner"><SlidersHorizontal size={16} /><span>Vista de demostración. Configura Supabase para ver datos reales.</span>
           <button onClick={() => setSettings(true)}>Ver conexión <ArrowUpRight size={14} /></button></div>}
-        {loaded && db && !allowed && <div className="login-card"><h2>Acceso al panel</h2>
-          {session ? <><p>{loginError || 'Comprobando permisos…'}</p><button className="ask-button" onClick={() => void db.auth.signOut()}>Cerrar sesión</button></> :
-          <form onSubmit={login}><input type="email" required placeholder="Correo electrónico" value={email} onChange={e => setEmail(e.target.value)} />
-            <input type="password" required placeholder="Contraseña" value={password} onChange={e => setPassword(e.target.value)} />
-            <button className="ask-button" disabled={signing}>{register ? 'Crear cuenta' : 'Iniciar sesión'}</button>
-            <button type="button" className="date-button" onClick={() => { setRegister(v => !v); setLoginError(''); }}>
-              {register ? 'Ya tengo cuenta' : 'Crear cuenta'}</button></form>}
-          {!session && loginError && <p className="error">{loginError}</p>}</div>}
         {error && <div className="notice error">{error}</div>}
         <div className="section-bar"><div><div className="section-kicker">RESUMEN</div><h2>Explorar datos</h2></div>
           <div className="filter-wrap"><div className="periods">{periods.map(p => <button key={p.hours} className={!custom && hours === p.hours ? 'selected' : ''}
@@ -202,6 +220,8 @@ export default function App() {
         <footer>Rappi Makers · Trazabilidad <span><Check size={14}/> {demo ? 'Demostración' : 'Supabase'}</span></footer>
       </div></main>
     <Chat key={session?.user.id || 'guest'} open={chatOpen} close={() => setChatOpen(false)} session={session} range={range} demo={demo || !allowed} />
+    <button className="assistant-float" onClick={() => setChatOpen(true)} aria-label="Abrir asistente de datos">
+      <AssistantAnimation /><span>Asistente</span></button>
     {settings && <div className="chat-backdrop centered" onClick={() => setSettings(false)}><div className="settings-card" onClick={e => e.stopPropagation()}>
       <button className="icon-button close" onClick={() => setSettings(false)} aria-label="Cerrar"><X size={20} /></button>
       <div className="assistant-icon"><Database size={21} /></div><h2>Conexión de datos</h2>

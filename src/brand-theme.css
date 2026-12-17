@@ -1,4 +1,29 @@
 :root { font-family: "Open Sans", sans-serif; background: #f7f5f2; color: #272320; }
+.access-screen { min-height: 100dvh; display: grid; place-items: center; padding: 22px;
+  background: radial-gradient(ellipse at 15% 10%, #ffc398 0, transparent 40%),
+    radial-gradient(ellipse at 90% 90%, #ff7937 0, transparent 42%), #fff3e8; }
+.access-dialog { width: min(100%, 430px); background: #fff; padding: clamp(24px, 5vw, 42px);
+  border-radius: 25px; border: 1px solid #f0dfd2; box-shadow: 0 22px 65px #81380024; }
+.access-dialog .brand { padding: 0 0 25px; }
+.access-dialog .brand-wordmark { width: 91px; }
+.access-lock { display: grid; place-items: center; width: 45px; height: 45px; color: #d84900;
+  background: #fff0e4; border-radius: 14px; margin-bottom: 18px; }
+.access-dialog h1 { font-size: clamp(26px, 5vw, 34px); letter-spacing: -1.5px; margin: 8px 0; }
+.access-dialog p { color: #716257; font-size: 14px; line-height: 1.5; }
+.access-dialog form { display: grid; gap: 15px; margin-top: 24px; }
+.access-dialog label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: #493a30; }
+.access-dialog input { width: 100%; border: 1px solid #dccfc5; border-radius: 10px;
+  padding: 11px 13px; background: #fff; color: #2d251f; }
+.access-dialog .ask-button { justify-content: center; min-height: 44px; margin-top: 3px; }
+.access-foot { display: flex; gap: 7px; align-items: center; justify-content: center;
+  color: #78695e; font-size: 12px; margin-top: 22px; }
+.assistant-float { position: fixed; right: 24px; bottom: 23px; z-index: 12; display: flex; align-items: center;
+  gap: 6px; border: 1px solid #ffd0ad; border-radius: 40px; background: #fff; color: #b63b00;
+  box-shadow: 0 5px 20px #6e2e0030; padding: 3px 15px 3px 4px; font-weight: 600; font-size: 13px; }
+.assistant-float canvas { width: 57px; height: 57px; border-radius: 50%; background: #fff3e7; }
+.assistant-float:hover { box-shadow: 0 6px 24px #a43a0040; transform: translateY(-2px); }
+.message p { white-space: pre-wrap; }
+@media (prefers-reduced-motion: reduce) { .assistant-float { transform: none !important; } }
 body { background: #f7f5f2; }
 h1, h2, h3, .stat-value, .metric-card strong { font-family: Montserrat, sans-serif; }
 button, .section-kicker, .eyebrow, .side-label, .stat-top { font-family: Poppins, sans-serif; }

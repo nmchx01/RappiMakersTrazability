@@ -1,16 +1,6 @@
 # Rappi Makers · Trazabilidad
 
-Panel de disponibilidad con React, Tremor, Supabase Realtime y Vercel.
-
-## Funcionalidades
-
-- Resumen ejecutivo con seis indicadores calculados sobre el intervalo seleccionado.
-- Detalle con gráficos horarios y diarios, mapa de calor y tabla de resumen.
-- Registros paginados con búsqueda, filtros de estado y descarga CSV.
-- Asistente analítico con recuperación de evidencia horaria y estadísticas verificables.
-- Acceso mediante Supabase Auth y lista privada de correos confirmados.
-
-Los datos originales son históricos. Realtime actualiza el panel cuando se insertan o modifican lecturas. Los filtros relativos se anclan a la última lectura. Las gráficas y registros usan UTC.
+Panel privado de disponibilidad con React, Tremor, Supabase Realtime y Vercel.
 
 ## Desarrollo
 
@@ -22,27 +12,20 @@ npm test
 npm run build
 ```
 
-Configura `SUPABASE_URL` y `SUPABASE_ANON_KEY` con la URL y clave publicable de Supabase. Nunca expongas claves secretas al navegador.
+Configura `SUPABASE_URL` y `SUPABASE_ANON_KEY` con la URL y clave publicable del proyecto. Aplica las migraciones de `supabase/migrations` con Supabase CLI. Autoriza los correos desde una sesión administrativa en `app_private.dashboard_allowed_emails`. Supabase exige un correo confirmado para acceder a los datos mediante RLS.
 
-## Supabase
+## Asistente RAG
 
-Las migraciones de `supabase/migrations` crean las funciones de consulta, la lista privada de acceso y la publicación Realtime para la tabla existente `availability_readings`.
+1. El servidor valida la sesión y la autorización de Supabase.
+2. PostgreSQL prepara resúmenes horarios desde las lecturas del intervalo. Los cambios invalidan los vectores anteriores.
+3. Una función autenticada de Supabase genera embeddings de 384 dimensiones con gte-small y los guarda en pgvector. La indexación inicial puede tardar y continuar en la siguiente consulta.
+4. Groq traduce la pregunta al inglés para gte-small. Los resúmenes se convierten al inglés mediante sustitución de etiquetas. PostgreSQL recupera fuentes por similitud y el servidor añade estadísticas exactas del período.
+5. Groq genera afirmaciones con citas literales. Se validan las citas y cifras, se realiza una segunda comprobación y se muestran extractos literales si esa comprobación falla.
 
-```bash
-npx supabase login
-npx supabase link --project-ref TU_PROJECT_REF
-npx supabase db push --remote --dry-run
-npx supabase db push --remote
-```
+El sistema limita el tamaño de las solicitudes, aplica límites de frecuencia persistentes y rechaza patrones conocidos de inyección. El modelo no dispone de herramientas ni credenciales de base de datos. Estas medidas reducen el riesgo y no garantizan ausencia de alucinaciones o ataques. Las fuentes pueden incluir toda la hora en los extremos del intervalo. El resumen del período usa los límites exactos.
 
-Para autorizar un correo, insértalo en `app_private.dashboard_allowed_emails` desde una sesión administrativa. Solo se aceptan usuarios con correo confirmado. La lista se administra directamente en la base y no se publica en el repositorio.
+## Vercel y Groq
 
-## Asistente
+Configura `GROQ_API_KEY` como secreto de servidor en Vercel. El modelo predeterminado es `openai/gpt-oss-120b` servido por Groq. Puedes cambiarlo con `GROQ_CHAT_MODEL`. Las preguntas y fuentes recuperadas se envían a Groq y pueden generar cargos. Los embeddings se calculan en Supabase. gte-small está orientado al inglés, por lo que la traducción puede afectar la recuperación.
 
-Sin clave de OpenAI, el asistente recupera resúmenes horarios actuales mediante PostgreSQL y responde consultas estadísticas con plantillas y fuentes. Con `OPENAI_API_KEY` y un índice vectorial, habilita respuestas generativas y búsqueda semántica con pgvector. Para construir ese índice se requieren `SUPABASE_SERVICE_ROLE_KEY` y `OPENAI_API_KEY` en un entorno privado, y ejecutar `npm run index:rag`. El indexador envía resúmenes a OpenAI y puede generar costos. Actualiza el índice periódicamente. Mantén la clave service role fuera del navegador y del repositorio.
-
-## Vercel
-
-El proyecto usa Vite para la interfaz y una función Node en `api/[...path].ts` para el asistente. Configura las variables de Supabase en los entornos de Vercel y despliega con `vercel deploy --prod`. Para activar la modalidad generativa, agrega la clave de OpenAI como secreto del servidor y prepara el índice privado.
-
-Configura la URL de producción de Vercel en las URL de redirección permitidas de Supabase Auth para confirmar cuentas nuevas.
+Despliega la función con `npx supabase functions deploy availability-embed --no-verify-jwt --use-api`. La función valida la sesión con Supabase Auth y la lista de acceso antes de ejecutar inferencia. Despliega la web con `vercel deploy --prod`. Configura la URL de producción en las URL permitidas de Supabase Auth. Los datos históricos se visualizan en UTC. Realtime actualiza el panel cuando cambian las lecturas.

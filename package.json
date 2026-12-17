@@ -7,13 +7,13 @@
     "dev": "tsx server/index.ts",
     "build": "tsc --noEmit && vite build",
     "start": "tsx server/index.ts --production",
-    "index:rag": "tsx scripts/index-rag.ts",
     "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@fontsource/montserrat": "^5.3.1",
     "@fontsource/open-sans": "^5.3.1",
     "@fontsource/poppins": "^5.3.1",
+    "@lottiefiles/dotlottie-react": "^0.22.4",
     "@supabase/supabase-js": "^2.49.1",
     "@tremor/react": "3.18.7",
     "dotenv": "^16.4.7",
