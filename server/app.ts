@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import { createClient } from '@supabase/supabase-js';
-import { answer, embed, isPublicSupabaseKey, validRange, type Document } from './rag';
+import { answer, embed, isPublicSupabaseKey, validRange, type Document } from './rag.js';
 
 export const app = express();
 app.disable('x-powered-by');
