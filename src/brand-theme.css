@@ -196,3 +196,26 @@ body { background: #fff8f2; color: var(--rappi-ink); }
   .floating-chat { bottom: 115px; height: min(520px, calc(100dvh - 130px)); }
   .trazy-callout { font-size: 12px; padding: 7px 10px; }
 }
+
+/* Keep Trazy in the navigation area so charts remain readable while scrolling. */
+.sidebar .assistant-float { position: static; margin-top: auto; width: 100%; height: auto;
+  flex-direction: column-reverse; justify-content: center; gap: 0; border: 1px solid #ffd6bd;
+  border-radius: 18px; background: #fff7ef; padding: 8px 4px 13px; }
+.sidebar .assistant-float:hover { transform: none; background: #ffefdf; }
+.sidebar .trazy-callout { box-shadow: none; border: 0; background: transparent; padding: 2px 4px; }
+.floating-chat { left: 20px; right: auto; bottom: 180px; height: min(540px, calc(100dvh - 200px)); }
+@media (max-width: 800px) {
+  .sidebar .assistant-float { margin: 0; width: auto; flex-direction: row-reverse; padding: 2px 6px; }
+  .sidebar .assistant-animation, .sidebar .assistant-animation > div, .sidebar .assistant-animation canvas {
+    width: 60px !important; height: 60px !important; }
+  .sidebar .assistant-animation { flex-basis: 60px; }
+  .floating-chat { left: auto; right: 12px; bottom: 12px; height: min(540px, calc(100dvh - 24px)); }
+}
+@media (max-width: 560px) {
+  .sidebar .trazability-wordmark { width: clamp(72px, 24vw, 110px); }
+  .sidebar nav { gap: 2px; }
+  .sidebar .trazy-callout { font-size: 10px; }
+  .sidebar .assistant-animation, .sidebar .assistant-animation > div, .sidebar .assistant-animation canvas {
+    width: 44px !important; height: 44px !important; }
+  .sidebar .assistant-animation { flex-basis: 44px; }
+}

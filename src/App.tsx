@@ -176,7 +176,11 @@ export default function App() {
   return <div className="app-shell">
     <aside className="sidebar"><Brand /><div className="side-label">ESPACIO DE TRABAJO</div>
       <nav><button className="nav-item active" onClick={() => setChatOpen(false)} aria-label="Panel general"><BarChart3 size={19} />Panel general</button>
-        <button className="nav-item" aria-expanded={chatOpen} onClick={() => setChatOpen(v => !v)} aria-label="Trazy"><MessageCircle size={19} />Trazy</button></nav></aside>
+        <button className="nav-item" aria-expanded={chatOpen} onClick={() => setChatOpen(v => !v)} aria-label="Trazy"><MessageCircle size={19} />Trazy</button></nav>
+      <button className="assistant-float" onClick={() => setChatOpen(v => !v)} aria-expanded={chatOpen}
+        aria-label={chatOpen ? 'Cerrar chat con Trazy' : 'Pregúntale a Trazy'}>
+        <span className="trazy-callout">{chatOpen ? 'Cerrar chat' : 'Pregúntale a Trazy'}</span>
+        <span className="assistant-animation" aria-hidden="true"><Mascot /></span></button></aside>
     <main className="main"><header className="topbar"><div className="breadcrumb"><span>Trazability</span><span>/</span><strong>Disponibilidad</strong></div>
       <div className="top-actions"><span className={'status ' + (live === 'connected' ? 'online' : '')}><i />
         {live === 'connected' ? 'En vivo' : live === 'error' ? 'Sin conexión' : 'Conectando'}</span>
@@ -196,9 +200,5 @@ export default function App() {
         <Explorer db={db} allowed={allowed} range={range} revision={revision} />
       </div></main>
     <Chat key={session?.user.id || 'guest'} open={chatOpen} close={() => setChatOpen(false)} session={session} range={range} />
-    <button className="assistant-float" onClick={() => setChatOpen(v => !v)} aria-expanded={chatOpen}
-      aria-label={chatOpen ? 'Cerrar chat con Trazy' : 'Pregúntale a Trazy'}>
-      <span className="trazy-callout">{chatOpen ? 'Cerrar chat' : 'Pregúntale a Trazy'}</span>
-      <span className="assistant-animation" aria-hidden="true"><Mascot /></span></button>
   </div>;
 }
