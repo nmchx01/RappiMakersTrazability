@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { answer, isPublicSupabaseKey, modelClient, sourceInEnglish, suspiciousQuestion, translateQuery, validRange, type Document, type Evidence } from './rag.js';
+import { trazyReply } from './trazy.js';
 
 export const app = express();
 app.disable('x-powered-by');
@@ -72,6 +73,8 @@ app.post('/api/chat', async (req, res) => {
     if (suspiciousQuestion(question)) {
       res.status(400).json({ error: 'Solo puedo ayudar con consultas sobre los datos de disponibilidad.' }); return;
     }
+    const personalReply = trazyReply(question);
+    if (personalReply) { res.json({ answer: personalReply, sources: [] }); return; }
     const model = modelClient();
     await indexRange(db, from, to, token);
     const query = await translateQuery(question.trim(), model);

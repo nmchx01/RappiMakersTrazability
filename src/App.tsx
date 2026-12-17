@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createClient, type SupabaseClient, type Session } from '@supabase/supabase-js';
 import { DotLottieReact, setWasmUrl } from '@lottiefiles/dotlottie-react';
-import { ArrowUpRight, BarChart3, CalendarDays, ChevronDown, LogOut, MessageCircle, Send, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { ArrowUpRight, BarChart3, CalendarDays, ChevronDown, LogOut, MessageCircle, Send, ShieldCheck, Trash2, X } from 'lucide-react';
 import Explorer from './Explorer';
 import { rangeFor, type Bounds, type Source } from './types';
 
@@ -26,26 +26,35 @@ function Chat({ open, close, session, range }: { open: boolean; close: () => voi
   const [question, setQuestion] = useState('');
   const [busy, setBusy] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
   useEffect(() => { if (open) bottom.current?.scrollIntoView({ block: 'nearest' }); }, [messages, busy, open]);
+  function clearConversation() {
+    pending.current?.abort(); pending.current = null;
+    setMessages([]); setQuestion(''); setBusy(false);
+  }
   async function send(text: string) {
     const q = text.trim();
     if (!q || busy || !session || !range) return;
+    const controller = new AbortController(); pending.current = controller;
     setMessages(m => [...m, { role: 'user', text: q }]); setQuestion(''); setBusy(true);
     try {
       const res = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json',
-        Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify({ question: q, ...range }) });
+        Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify({ question: q, ...range }), signal: controller.signal });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error || 'No se pudo responder.');
       setMessages(m => [...m, { role: 'assistant', text: body.answer, sources: body.sources }]);
-    } catch (e) { setMessages(m => [...m, { role: 'assistant', text: e instanceof Error ? e.message : 'Error de conexión.' }]); }
-    finally { setBusy(false); }
+    } catch (e) {
+      if (!controller.signal.aborted) setMessages(m => [...m, { role: 'assistant', text: e instanceof Error ? e.message : 'Error de conexión.' }]);
+    } finally { if (pending.current === controller) { pending.current = null; setBusy(false); } }
   }
   if (!open) return null;
-  return <aside className="chat-panel floating-chat" role="dialog" aria-label="Asistente de Trazability">
-    <div className="chat-head"><div className="assistant-icon"><Sparkles size={21} /></div><div><strong>Asistente Trazability</strong><small>Consultas sobre disponibilidad</small></div>
+  return <aside className="chat-panel floating-chat" role="dialog" aria-label="Pregúntale a Trazy">
+    <div className="chat-head"><img className="trazy-avatar" src="/brand/rappi-logo.jpg" alt="" /><div className="chat-identity"><strong>Pregúntale a Trazy</strong><small>Tu asistente de Trazability</small></div>
+      <button className="icon-button clear-chat" onClick={clearConversation} aria-label="Borrar conversación" title="Borrar conversación de esta sesión"><Trash2 size={18} /></button>
       <button className="icon-button" onClick={close} aria-label="Cerrar asistente"><X size={20} /></button></div>
-    <div className="chat-body"><div className="chat-intro"><h3>Explora tus datos</h3><p>Pregunta sobre el período seleccionado en el panel.</p></div>
-      {messages.length === 0 && ['¿Cuál fue el promedio del período?', '¿Cuáles fueron los valores extremos?'].map(q =>
+    <div className="chat-body"><div className="chat-intro"><h3>¡Hola! Soy Trazy</h3><p>Pregúntame sobre los datos, o descubre mi historia.</p></div>
+      {messages.length === 0 && ['¿Quién es Trazy?', '¿Qué puedes hacer?', '¿Cuál fue el promedio del período?', '¿Cuáles fueron los valores extremos?'].map(q =>
         <button key={q} className="suggestion" onClick={() => void send(q)}>{q}<ArrowUpRight size={15}/></button>)}
       {messages.map((m, i) => <div key={i} className={'message ' + m.role}><span>{m.role === 'user' ? 'Tú' : 'Asistente'}</span><p>{m.text}</p>
         {m.sources && m.sources.length > 0 && <details><summary>Fuentes consultadas ({m.sources.length})</summary>
@@ -151,8 +160,7 @@ export default function App() {
   if (!db) return <div className="access-screen"><div className="access-dialog"><Brand /><h1>Conexión no disponible</h1>
     <p>Recarga la página para intentarlo de nuevo.</p><button className="ask-button" onClick={() => window.location.reload()}>Reintentar</button></div></div>;
   if (!allowed) return <div className="access-screen"><section className="access-dialog" role="dialog" aria-modal="true" aria-labelledby="access-title">
-    <Brand /><div className="eyebrow">ACCESO PRIVADO</div><h1 id="access-title">Ingresar a Trazability</h1>
-    <p>Inicia sesión para consultar los datos de disponibilidad.</p>
+    <Brand /><h1 id="access-title" className="sr-only">Iniciar sesión</h1>
     {session ? <><p className="error">{loginError || 'Comprobando permisos…'}</p>
       <button className="ask-button" onClick={() => void db.auth.signOut()}>Cerrar sesión</button></> :
       <form onSubmit={login}><label>Correo electrónico<input type="email" autoComplete="username" required
@@ -168,14 +176,14 @@ export default function App() {
   return <div className="app-shell">
     <aside className="sidebar"><Brand /><div className="side-label">ESPACIO DE TRABAJO</div>
       <nav><button className="nav-item active" onClick={() => setChatOpen(false)} aria-label="Panel general"><BarChart3 size={19} />Panel general</button>
-        <button className="nav-item" aria-expanded={chatOpen} onClick={() => setChatOpen(v => !v)} aria-label="Asistente IA"><MessageCircle size={19} />Asistente IA</button></nav></aside>
+        <button className="nav-item" aria-expanded={chatOpen} onClick={() => setChatOpen(v => !v)} aria-label="Trazy"><MessageCircle size={19} />Trazy</button></nav></aside>
     <main className="main"><header className="topbar"><div className="breadcrumb"><span>Trazability</span><span>/</span><strong>Disponibilidad</strong></div>
       <div className="top-actions"><span className={'status ' + (live === 'connected' ? 'online' : '')}><i />
         {live === 'connected' ? 'En vivo' : live === 'error' ? 'Sin conexión' : 'Conectando'}</span>
         <button className="icon-button" onClick={() => void db.auth.signOut()} aria-label="Cerrar sesión"><LogOut size={18} /></button></div></header>
       <div className="content"><div className="page-heading"><div><div className="eyebrow"><span className="eyebrow-line" />TRAZABILITY</div>
         <h1>Disponibilidad de tiendas</h1><p>Consulta las tendencias y lecturas de disponibilidad.</p></div>
-        <button className="ask-button" aria-expanded={chatOpen} onClick={() => setChatOpen(v => !v)}><Sparkles size={17} />Asistente IA</button></div>
+      </div>
         {error && <div className="notice error">{error}</div>}
         <div className="section-bar"><div><div className="section-kicker">PERÍODO</div><h2>Explorar datos</h2></div>
           <div className="filter-wrap"><div className="periods">{periods.map(p => <button key={p.hours} className={!custom && hours === p.hours ? 'selected' : ''}
@@ -189,7 +197,8 @@ export default function App() {
       </div></main>
     <Chat key={session?.user.id || 'guest'} open={chatOpen} close={() => setChatOpen(false)} session={session} range={range} />
     <button className="assistant-float" onClick={() => setChatOpen(v => !v)} aria-expanded={chatOpen}
-      aria-label={chatOpen ? 'Cerrar asistente de datos' : 'Abrir asistente de datos'}>
+      aria-label={chatOpen ? 'Cerrar chat con Trazy' : 'Pregúntale a Trazy'}>
+      <span className="trazy-callout">{chatOpen ? 'Cerrar chat' : 'Pregúntale a Trazy'}</span>
       <span className="assistant-animation" aria-hidden="true"><Mascot /></span></button>
   </div>;
 }

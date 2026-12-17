@@ -16,6 +16,20 @@ const utc = (s: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTim
 const day = (s: string) => utc(s, { day: '2-digit', month: 'short' });
 const stamp = (s: string) => utc(s, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
 const isoDay = (s: string) => s.slice(0, 10);
+const axisNumber = (n: number) => {
+  const scale = Math.abs(n) >= 1e6 ? 1e6 : Math.abs(n) >= 1e3 ? 1e3 : 1;
+  return new Intl.NumberFormat('es-CO', { maximumFractionDigits: scale === 1 ? 0 : 1 }).format(n / scale)
+    + (scale === 1e6 ? ' M' : scale === 1e3 ? ' mil' : '');
+};
+function DataTooltip({ active, label, payload }: {
+  active?: boolean; label?: string | number; payload?: readonly { value?: unknown }[];
+}) {
+  const value = payload?.[0]?.value;
+  if (!active || typeof value !== 'number') return null;
+  return <div className="data-tooltip"><strong>{label}</strong><span>Promedio <b>{fmt(value)}</b></span></div>;
+}
+const chartAxes = { valueFormatter: axisNumber, customTooltip: DataTooltip, yAxisWidth: 64,
+  padding: { left: 38, right: 42 }, tickGap: 18, allowDecimals: false };
 
 function csvCell(value: unknown) {
   let text = String(value ?? '');
@@ -108,17 +122,17 @@ export default function Explorer({ db, allowed, range, revision }: {
           <article className="metric-card" key={i}><div className={'metric-symbol ' + tone}>{icon}</div>
             <span>{title}</span><strong>{value}</strong><small>{caption}</small></article>)}</div>
         <div className="explore-card"><div className="explore-head"><div><div className="section-kicker">TENDENCIA</div><h2>Visibilidad a lo largo del tiempo</h2><p>Promedio por hora · UTC</p></div><div className="metric-symbol orange"><Activity size={20}/></div></div>
-          <AreaChart className="explore-chart" data={line} index="Hora" categories={['Promedio']} colors={['orange']} showLegend={false} valueFormatter={fmt} showAnimation={false} yAxisWidth={68} /></div>
+          <AreaChart className="explore-chart" data={line} index="Hora" categories={['Promedio']} colors={['orange']} showLegend={false} showAnimation={false} {...chartAxes} /></div>
       </> : <div className="empty-state">No hay mediciones en este intervalo.</div>}
     </div>}
     {tab === 'detail' && <div role="tabpanel" className="detail-stack">
       {line.length ? <>
         <div className="explore-card"><h2>Visibilidad por hora</h2><p>Promedio cronológico · UTC</p>
-          <AreaChart className="explore-chart" data={line} index="Hora" categories={['Promedio']} colors={['orange']} showLegend={false} valueFormatter={fmt} yAxisWidth={68} /></div>
+          <AreaChart className="explore-chart" data={line} index="Hora" categories={['Promedio']} colors={['orange']} showLegend={false} {...chartAxes} /></div>
         <div className="detail-grid"><div className="explore-card"><h2>Promedio por hora del día</h2><p>Hora UTC</p>
-          <BarChart className="small-chart" data={hourly} index="Hora" categories={['Promedio']} colors={['orange']} showLegend={false} valueFormatter={fmt} /></div>
+          <BarChart className="small-chart" data={hourly} index="Hora" categories={['Promedio']} colors={['orange']} showLegend={false} {...chartAxes} /></div>
           <div className="explore-card"><h2>Promedio por día</h2><p>Día UTC</p>
-            <BarChart className="small-chart" data={daily} index="Día" categories={['Promedio']} colors={['rose']} showLegend={false} valueFormatter={fmt} /></div></div>
+            <BarChart className="small-chart" data={daily} index="Día" categories={['Promedio']} colors={['rose']} showLegend={false} {...chartAxes} /></div></div>
         <div className="explore-card"><h2>Mapa de calor</h2><p>Hora frente a día · últimos 31 días del intervalo</p>
           <div className="table-scroll"><table className="heat-table"><thead><tr><th>Hora</th>{heat.days.map(d => <th key={d}>{day(d + 'T00:00:00Z')}</th>)}</tr></thead>
             <tbody>{Array.from({ length: 24 }, (_, h) => <tr key={h}><th>{String(h).padStart(2,'0')}:00</th>{heat.days.map(d => {
