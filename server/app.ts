@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { answer, describeSummary, isPublicSupabaseKey, modelClient, sourceInEnglish, suspiciousQuestion, translateQuery, validRange, type Document, type Evidence } from './rag.js';
+import { answer, bucketSources, describeOverview, describeSummary, isOverviewQuestion, isPublicSupabaseKey, modelClient, sourceInEnglish, suspiciousQuestion, translateQuery, validRange, type Document, type Evidence } from './rag.js';
 import { trazyReply } from './trazy.js';
 
 export const app = express();
@@ -81,7 +81,7 @@ app.post('/api/chat', async (req, res) => {
     const summarySource: Evidence = {
       id: 'interval-summary', period_start: from,
       content: 'Resumen del intervalo UTC ' + from + ' a ' + to + '. Lecturas ' + s.count +
-        '. Promedio ' + s.average + '. Mínimo ' + s.minimum + '. Máximo ' + s.peak +
+        '. Promedio ' + (s.average == null ? 'sin datos' : Number(s.average).toFixed(2)) + ' tiendas por lectura. Mínimo ' + s.minimum + '. Máximo ' + s.peak +
         '. Hora del máximo UTC ' + summary.peak_time + '. Lecturas en cero ' + s.zeros +
         '. Porcentaje bajo el 10 % del pico ' + s.low_pct + ' %. Porcentaje alto ' + s.high_pct +
         ' %. Intervalos con separación mayor de un minuto ' + summary.gaps + '.',
@@ -89,15 +89,22 @@ app.post('/api/chat', async (req, res) => {
     const direct = describeSummary(question, summary, from, to);
     if (direct) { res.json({ answer: direct, sources: s.count ? [summarySource] : [] }); return; }
     if (!s.count) { res.json({ answer: 'No hay lecturas en el período seleccionado. Prueba con otro intervalo.', sources: [] }); return; }
-    const model = modelClient();
-    await indexRange(db, from, to, token);
-    const query = await translateQuery(question.trim(), model);
-    const [vector] = await embedTexts([query], token);
-    const { data: docs, error: searchError } = await db.rpc('match_availability_gte', { query_embedding: vector, p_from: from, p_to: to });
-    if (searchError) throw new Error('No se pudieron recuperar las fuentes.');
-    const sources: Evidence[] = [summarySource, ...((docs || []) as Document[]).map(({ id, period_start, content }) => ({ id, period_start, content }))];
-    const result = await answer(question.trim(), sources, model);
-    res.json({ answer: result, sources });
+    const sources: Evidence[] = [summarySource, ...bucketSources(summary, question)];
+    let result = '';
+    try {
+      const model = modelClient();
+      // SQL evidence remains available if vector indexing or translation is slow.
+      if (!isOverviewQuestion(question)) try {
+        await indexRange(db, from, to, token);
+        const query = await translateQuery(question.trim(), model);
+        const [vector] = await embedTexts([query], token);
+        const { data: docs, error } = await db.rpc('match_availability_gte', { query_embedding: vector, p_from: from, p_to: to });
+        if (!error) sources.push(...((docs || []) as Document[]).map(({ id, period_start, content }) => ({ id, period_start, content })));
+      } catch { /* Continue with exact interval and chronological SQL evidence. */ }
+      result = await answer(question.trim(), sources, model);
+    } catch { /* Use the deterministic summary when the model is unavailable. */ }
+    const fallback = result || describeOverview(question, summary);
+    res.json({ answer: fallback || 'Esta consulta está fuera de los datos de disponibilidad disponibles. Puedes preguntarme por promedios, extremos o tendencias.', sources: fallback ? sources : [] });
   } catch (error) {
     const message = error instanceof Error && (error.message.startsWith('El índice se está preparando') ||
       error.message.startsWith('Selecciona un intervalo más corto') || error.message.startsWith('El administrador debe configurar'))

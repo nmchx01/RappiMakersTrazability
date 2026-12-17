@@ -28,7 +28,7 @@ Panel privado para explorar lecturas de disponibilidad de tiendas. Reúne indica
 | Express y Groq | API de consulta y generación de respuestas |
 | Vercel | Hosting de la web y funciones de API |
 
-El navegador consulta Supabase con la sesión del usuario. Las políticas RLS restringen la lectura a miembros autorizados. Para consultas de datos, la API valida la sesión, comprueba el acceso y prepara documentos horarios. La función de Supabase genera embeddings y pgvector recupera documentos similares. El servidor incorpora estadísticas exactas del intervalo y solicita a Groq una respuesta respaldada por citas. Se verifican citas y cifras antes de responder. Las preguntas de identidad y los saludos de Trazy usan respuestas locales.
+El navegador consulta Supabase con la sesión del usuario. Las políticas RLS restringen la lectura a miembros autorizados. La API valida la sesión y consulta estadísticas exactas del intervalo. Las preguntas habituales sobre el promedio y los extremos se responden directamente con esos cálculos. Para consultas específicas, la API prepara documentos horarios, genera embeddings en Supabase y recupera documentos similares con pgvector. Las preguntas abiertas reciben también evidencia cronológica representativa. Groq genera respuestas con citas que se verifican por afirmación. Si la verificación falla, Trazy puede ofrecer un resumen contextual del intervalo y señalar los límites de la respuesta. Los saludos y preguntas de identidad usan respuestas locales.
 
 ## Seguridad y límites
 
