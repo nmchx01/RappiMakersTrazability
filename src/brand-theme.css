@@ -204,3 +204,22 @@ body { background: #fff8f2; color: var(--rappi-ink); }
   .assistant-float { right: 8px; bottom: 8px; }
   .floating-chat { right: 12px; bottom: 115px; }
 }
+
+/* In Registros, keep the assistant below the scrollable workspace. */
+.app-shell:has(.pager) { height: 100dvh; min-height: 0; overflow: hidden; }
+.app-shell:has(.pager) .main { height: calc(100dvh - 88px); overflow-y: auto; }
+.app-shell:has(.pager)::after { content: ""; position: fixed; inset: auto 0 0; height: 88px;
+  background: #fff8f2; border-top: 1px solid var(--rappi-line); pointer-events: none; z-index: 11; }
+.app-shell:has(.pager) .assistant-float { height: 76px; bottom: 6px; }
+.app-shell:has(.pager) .assistant-animation,
+.app-shell:has(.pager) .assistant-animation > div,
+.app-shell:has(.pager) .assistant-animation canvas { width: 76px !important; height: 76px !important; }
+.app-shell:has(.pager) .assistant-animation { flex-basis: 76px; }
+.pager { justify-content: center; flex-wrap: wrap; gap: 10px; padding: 12px 0 4px; }
+.pager span { text-align: center; }
+.app-shell:has(.pager) .floating-chat { bottom: 94px; height: min(540px, calc(100dvh - 110px)); }
+@media (max-width: 800px) {
+  .app-shell:has(.pager) { display: flex; flex-direction: column; }
+  .app-shell:has(.pager) .sidebar { flex: 0 0 auto; }
+  .app-shell:has(.pager) .main { height: auto; flex: 1; min-height: 0; margin-bottom: 88px; }
+}

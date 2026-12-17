@@ -158,9 +158,9 @@ export default function Explorer({ db, allowed, range, revision }: {
             <td><span className={'tag ' + st}>{st === 'zero' ? 'Caída total' : st === 'low' ? 'Bajo' : 'Normal'}</span></td>
             <td className="source-cell">{r.source_files.join(' · ')}</td></tr>;
         })}</tbody></table></div>
-      <div className="pager"><span>Página {page + 1} de {Math.max(1, Math.ceil(records.count / 50))}</span>
+      <nav className="pager" aria-label="Navegación de registros"><span aria-live="polite">Página {page + 1} de {Math.max(1, Math.ceil(records.count / 50))}</span>
         <button disabled={page === 0} onClick={() => setPage(p => p-1)}>Anterior</button>
-        <button disabled={(page+1)*50 >= records.count} onClick={() => setPage(p => p+1)}>Siguiente</button></div>
+        <button disabled={(page+1)*50 >= records.count} onClick={() => setPage(p => p+1)}>Siguiente</button></nav>
     </div>}
   </section>;
 }
