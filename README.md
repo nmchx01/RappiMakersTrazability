@@ -1,31 +1,94 @@
-# Rappi Makers · Trazabilidad
+# Trazability by Rappi
 
-Panel privado de disponibilidad con React, Tremor, Supabase Realtime y Vercel.
+Panel privado para explorar lecturas de disponibilidad de tiendas. Reúne indicadores, gráficos, registros y un asistente llamado **Trazy** que responde consultas con fuentes recuperadas de los datos.
 
-## Desarrollo
+## Acceso
+
+- [Aplicación en Vercel](https://rappi-makers-trazability.vercel.app)
+- El acceso requiere una cuenta de Supabase Auth autorizada. Las credenciales se administran fuera del repositorio.
+- El panel recibe cambios mediante Supabase Realtime. Los filtros temporales se aplican también al chat.
+
+## Qué incluye
+
+- **Resumen general** con promedio, pico, lecturas en cero y otros indicadores.
+- **Detalle** con visualizaciones temporales y distribución de las lecturas.
+- **Registros** con búsqueda, filtros y paginación.
+- **Trazy** como acceso flotante, preguntas sugeridas, respuestas con fuentes y borrado de la conversación de la sesión.
+
+## Arquitectura
+
+| Componente | Función |
+| --- | --- |
+| React, TypeScript y Vite | Interfaz y compilación |
+| Tremor y Recharts | Gráficos interactivos y ejes |
+| CSS y Lucide | Estilo visual e iconos |
+| Supabase Auth y PostgreSQL | Autenticación, datos, permisos y agregaciones |
+| Supabase Realtime | Notificación de cambios en las lecturas |
+| pgvector y gte-small | Índice vectorial y embeddings de 384 dimensiones |
+| Express y Groq | API de consulta y generación de respuestas |
+| Vercel | Hosting de la web y funciones de API |
+
+El navegador consulta Supabase con la sesión del usuario. Las políticas RLS restringen la lectura a miembros autorizados. Para consultas de datos, la API valida la sesión, comprueba el acceso y prepara documentos horarios. La función de Supabase genera embeddings y pgvector recupera documentos similares. El servidor incorpora estadísticas exactas del intervalo y solicita a Groq una respuesta respaldada por citas. Se verifican citas y cifras antes de responder. Las preguntas de identidad y los saludos de Trazy usan respuestas locales.
+
+## Seguridad y límites
+
+- La clave de Groq permanece en el servidor. Nunca se incluye en el cliente ni en Git.
+- La autorización se verifica en Supabase y en la API. El acceso a datos depende de RLS.
+- La API limita frecuencia, tamaño de preguntas e intervalos, y filtra patrones conocidos de inyección.
+- Las respuestas pueden contener errores. Las comprobaciones y fuentes reducen el riesgo, sin garantizar inmunidad a ataques.
+- Las consultas a Groq pueden generar costos y envían preguntas y fuentes recuperadas al proveedor. Los embeddings se generan en Supabase.
+- Las fuentes horarias pueden cubrir la hora completa en los extremos del intervalo. Las estadísticas del resumen usan los límites exactos. Los intervalos se procesan en UTC.
+
+## Estructura
+
+```text
+src/                         Interfaz, panel y chat
+server/                      API, recuperación y respuestas de Trazy
+api/                         Entrada de funciones Vercel
+supabase/migrations/         Esquema, permisos y funciones SQL
+supabase/functions/          Función de embeddings
+public/brand/                Recursos visuales y animación
+tests/                       Pruebas de seguridad, rangos y Trazy
+```
+
+## Desarrollo local
+
+Se necesita Node.js con npm y un proyecto Supabase con los datos importados. La tabla `public.availability_readings` debe existir con las columnas utilizadas por las migraciones, entre ellas `observed_at` y `value`.
 
 ```bash
-npm install
+npm ci
 cp .env.example .env
 npm run dev
+```
+
+Completa las variables en el archivo local. En PowerShell puedes usar `Copy-Item .env.example .env`. Abre la dirección que indique el servidor.
+
+| Variable | Uso |
+| --- | --- |
+| `SUPABASE_URL` | URL del proyecto |
+| `SUPABASE_ANON_KEY` | Clave pública o publicable de Supabase |
+| `GROQ_API_KEY` | Secreto de Groq, solo servidor |
+| `GROQ_CHAT_MODEL` | Modelo de Groq, opcional |
+| `PORT` | Puerto local, opcional |
+
+## Configuración de Supabase
+
+1. Vincula el proyecto con Supabase CLI y aplica las migraciones de `supabase/migrations` en orden. Revisa el esquema y realiza una copia de seguridad antes de aplicar cambios en producción.
+2. Configura la cuenta en Supabase Auth y autorízala mediante la lista de acceso que crean las migraciones. Mantén la administración de esa lista fuera del navegador.
+3. Despliega la función de embeddings con `npx supabase functions deploy availability-embed --no-verify-jwt --use-api`. La función valida la sesión y el permiso de acceso antes de generar vectores.
+4. Comprueba que Realtime publique la tabla de lecturas y configura las URL permitidas de Auth para tu dominio.
+
+## Pruebas y despliegue
+
+```bash
 npm test
 npm run build
 ```
 
-Configura `SUPABASE_URL` y `SUPABASE_ANON_KEY` con la URL y clave publicable del proyecto. Aplica las migraciones de `supabase/migrations` con Supabase CLI. Autoriza los correos desde una sesión administrativa en `app_private.dashboard_allowed_emails`. Supabase exige un correo confirmado para acceder a los datos mediante RLS.
+En Vercel vincula el proyecto, configura las variables de entorno y ejecuta `vercel deploy --prod`. El proyecto usa Vite para la web y una función de API con duración máxima configurada de 120 segundos. La primera consulta de un intervalo puede tardar mientras se indexan sus documentos.
 
-## Asistente RAG
+No publiques archivos `.env`, claves, tokens ni datos privados. Las variables de ejemplo contienen únicamente marcadores.
 
-1. El servidor valida la sesión y la autorización de Supabase.
-2. PostgreSQL prepara resúmenes horarios desde las lecturas del intervalo. Los cambios invalidan los vectores anteriores.
-3. Una función autenticada de Supabase genera embeddings de 384 dimensiones con gte-small y los guarda en pgvector. La indexación inicial puede tardar y continuar en la siguiente consulta.
-4. Groq traduce la pregunta al inglés para gte-small. Los resúmenes se convierten al inglés mediante sustitución de etiquetas. PostgreSQL recupera fuentes por similitud y el servidor añade estadísticas exactas del período.
-5. Groq genera afirmaciones con citas literales. Se validan las citas y cifras, se realiza una segunda comprobación y se muestran extractos literales si esa comprobación falla.
+## Recursos
 
-El sistema limita el tamaño de las solicitudes, aplica límites de frecuencia persistentes y rechaza patrones conocidos de inyección. El modelo no dispone de herramientas ni credenciales de base de datos. Estas medidas reducen el riesgo y no garantizan ausencia de alucinaciones o ataques. Las fuentes pueden incluir toda la hora en los extremos del intervalo. El resumen del período usa los límites exactos.
-
-## Vercel y Groq
-
-Configura `GROQ_API_KEY` como secreto de servidor en Vercel. El modelo predeterminado es `openai/gpt-oss-120b` servido por Groq. Puedes cambiarlo con `GROQ_CHAT_MODEL`. Las preguntas y fuentes recuperadas se envían a Groq y pueden generar cargos. Los embeddings se calculan en Supabase. gte-small está orientado al inglés, por lo que la traducción puede afectar la recuperación.
-
-Despliega la función con `npx supabase functions deploy availability-embed --no-verify-jwt --use-api`. La función valida la sesión con Supabase Auth y la lista de acceso antes de ejecutar inferencia. Despliega la web con `vercel deploy --prod`. Configura la URL de producción en las URL permitidas de Supabase Auth. Los datos históricos se visualizan en UTC. Realtime actualiza el panel cuando cambian las lecturas.
+- [Tremor](https://www.tremor.so/) · [Supabase](https://supabase.com/) · [Groq](https://groq.com/) · [Vercel](https://vercel.com/)
