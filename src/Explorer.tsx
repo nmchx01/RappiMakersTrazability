@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AreaChart, BarChart } from '@tremor/react';
-import { Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, BarChart3, Database, Download,
-  Gauge, Layers3, Search, ShieldCheck, TimerOff, Zap } from 'lucide-react';
+import { Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, Database, Download,
+  Gauge, Search, TimerOff } from 'lucide-react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { number, type Dashboard } from './types';
+import { number } from './types';
 
 type Range = { from: string; to: string };
 type Bucket = { time: string; average: number; minimum: number; maximum: number; samples: number; low_pct?: number };
@@ -17,21 +17,14 @@ const day = (s: string) => utc(s, { day: '2-digit', month: 'short' });
 const stamp = (s: string) => utc(s, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
 const isoDay = (s: string) => s.slice(0, 10);
 
-function demoAnalysis(data: Dashboard): Analysis {
-  const hours = data.series;
-  const stats = data.stats;
-  return { stats: { count: stats.samples, average: stats.average, minimum: stats.minimum, peak: stats.maximum,
-    zeros: 0, low_pct: 0, high_pct: 12 }, peak_time: hours.at(-1)?.time || null, gaps: 0,
-    hours, days: hours, by_hour: hours.slice(0,24).map((b, i) => ({ hour: i, average: b.average })) };
-}
 function csvCell(value: unknown) {
   let text = String(value ?? '');
   if (/^[=+\-@\t\r]/.test(text)) text = "'" + text;
   return '"' + text.replace(/"/g, '""') + '"';
 }
 
-export default function Explorer({ db, allowed, demo, data, range, revision }: {
-  db: SupabaseClient | null; allowed: boolean; demo: boolean; data: Dashboard | null; range: Range | null; revision: number;
+export default function Explorer({ db, allowed, range, revision }: {
+  db: SupabaseClient | null; allowed: boolean; range: Range | null; revision: number;
 }) {
   const [tab, setTab] = useState<'general' | 'detail' | 'records'>('general');
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
@@ -42,7 +35,6 @@ export default function Explorer({ db, allowed, demo, data, range, revision }: {
   const [exporting, setExporting] = useState(false);
   const rangeKey = range ? range.from + '/' + range.to : '';
   useEffect(() => {
-    if (demo && data) { setAnalysis(demoAnalysis(data)); return; }
     if (!db || !allowed || !range) { setAnalysis(null); return; }
     let active = true;
     void db.rpc('availability_exploration', { p_from: range.from, p_to: range.to }).then(({ data, error }) => {
@@ -51,7 +43,7 @@ export default function Explorer({ db, allowed, demo, data, range, revision }: {
       else { setFailure(''); setAnalysis(data as Analysis); }
     });
     return () => { active = false; };
-  }, [db, allowed, demo, data, rangeKey, revision]);
+  }, [db, allowed, rangeKey, revision]);
   useEffect(() => { const timer = setTimeout(() => { setSearch(query.trim()); setPage(0); }, 300); return () => clearTimeout(timer); }, [query]);
   useEffect(() => {
     if (tab !== 'records' || !db || !allowed || !range) { setRecords({ count: 0, rows: [] }); return; }
@@ -112,19 +104,12 @@ export default function Explorer({ db, allowed, demo, data, range, revision }: {
     {failure && <div className="notice error">{failure}</div>}
     {tab === 'general' && <div role="tabpanel">
       {s && s.count > 0 ? <>
-        <div className="takeaways"><div className="takeaway-icon"><Zap size={19} /></div><div><div className="section-kicker">LECTURA EJECUTIVA</div>
-          <h2>Lo más importante</h2><ul>
-            <li><b>Nivel general.</b> Promedio de {fmt(s.average)} tiendas visibles por lectura.</li>
-            <li><b>Pico.</b> {fmt(s.peak)} tiendas visibles{analysis?.peak_time ? ' el ' + stamp(analysis.peak_time) + ' UTC' : ''}.</li>
-            <li><b>Alertas.</b> {s.low_pct} % de las lecturas estuvieron bajo el 10 % del pico y {fmt(s.zeros)} fueron cero.</li>
-            <li><b>Calidad.</b> Se detectaron {fmt(analysis?.gaps)} huecos de captura mayores a un minuto.</li>
-          </ul></div></div>
         <div className="metric-grid">{cards.map(([title,value,caption,icon,tone], i) =>
           <article className="metric-card" key={i}><div className={'metric-symbol ' + tone}>{icon}</div>
             <span>{title}</span><strong>{value}</strong><small>{caption}</small></article>)}</div>
         <div className="explore-card"><div className="explore-head"><div><div className="section-kicker">TENDENCIA</div><h2>Visibilidad a lo largo del tiempo</h2><p>Promedio por hora · UTC</p></div><div className="metric-symbol orange"><Activity size={20}/></div></div>
           <AreaChart className="explore-chart" data={line} index="Hora" categories={['Promedio']} colors={['orange']} showLegend={false} valueFormatter={fmt} showAnimation={false} yAxisWidth={68} /></div>
-      </> : <div className="empty-state">{allowed || demo ? 'No hay mediciones en este intervalo.' : 'Inicia sesión con un usuario autorizado para consultar los datos.'}</div>}
+      </> : <div className="empty-state">No hay mediciones en este intervalo.</div>}
     </div>}
     {tab === 'detail' && <div role="tabpanel" className="detail-stack">
       {line.length ? <>
@@ -157,12 +142,11 @@ export default function Explorer({ db, allowed, demo, data, range, revision }: {
         <tbody>{records.rows.map(r => { const st = r.value === 0 ? 'zero' : r.value < (s?.peak || 0) * .1 ? 'low' : 'normal';
           return <tr key={r.plot_name + r.metric + r.observed_at}><td>{stamp(r.observed_at)}</td><td>{fmt(r.value)}</td>
             <td><span className={'tag ' + st}>{st === 'zero' ? 'Caída total' : st === 'low' ? 'Bajo' : 'Normal'}</span></td>
-            <td className="source-cell" title={r.source_files.join(', ')}>{r.source_files[0]}{r.source_files.length > 1 ? ' +' + (r.source_files.length - 1) : ''}</td></tr>;
+            <td className="source-cell">{r.source_files.join(' · ')}</td></tr>;
         })}</tbody></table></div>
       <div className="pager"><span>Página {page + 1} de {Math.max(1, Math.ceil(records.count / 50))}</span>
         <button disabled={page === 0} onClick={() => setPage(p => p-1)}>Anterior</button>
         <button disabled={(page+1)*50 >= records.count} onClick={() => setPage(p => p+1)}>Siguiente</button></div>
     </div>}
-    <div className="explore-foot"><ShieldCheck size={14}/> Datos protegidos por Supabase <span><BarChart3 size={14}/> Tremor</span></div>
   </section>;
 }
