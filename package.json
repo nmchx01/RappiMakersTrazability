@@ -11,6 +11,9 @@
     "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
+    "@fontsource/montserrat": "^5.3.1",
+    "@fontsource/open-sans": "^5.3.1",
+    "@fontsource/poppins": "^5.3.1",
     "@supabase/supabase-js": "^2.49.1",
     "@tremor/react": "3.18.7",
     "dotenv": "^16.4.7",

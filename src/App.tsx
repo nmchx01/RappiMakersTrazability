@@ -1,20 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createClient, type SupabaseClient, type Session } from '@supabase/supabase-js';
-import { AreaChart, Card } from '@tremor/react';
+import { Card } from '@tremor/react';
+import Explorer from './Explorer';
 import { Activity, ArrowDownRight, ArrowUpRight, BarChart3, CalendarDays, Check, ChevronDown,
   CircleHelp, Clock3, Database, Layers3, LogOut, MessageCircle, Radio, Send, ShieldCheck,
   SlidersHorizontal, Sparkles, TrendingUp, X, Zap } from 'lucide-react';
 import { bucketFor, clockTime, date, number, rangeFor, shortDate, type Bounds, type Dashboard, type Source } from './types';
 import { demoBounds, demoDashboard } from './demo';
 
-const periods = [{ label: '1 h', hours: 1 }, { label: '24 h', hours: 24 }, { label: '7 días', hours: 168 }, { label: '30 días', hours: 720 }];
+const periods = [{ label: 'Todo', hours: 0 }, { label: '1 h', hours: 1 }, { label: '24 h', hours: 24 }, { label: '7 días', hours: 168 }, { label: '30 días', hours: 720 }];
 type Config = { url?: string; anonKey?: string; configured?: boolean };
 type Message = { role: 'user' | 'assistant'; text: string; sources?: Source[] };
 type Range = { from: string; to: string };
 
 function Brand() {
-  return <div className="brand"><div className="brand-mark"><Layers3 size={24} strokeWidth={2.4} /></div>
-    <div><strong>Rappi Makers</strong><span>Observability</span></div></div>;
+  return <div className="brand"><img className="brand-logo" src="/brand/rappi-logo.jpg" alt="" />
+    <img className="brand-wordmark" src="/brand/rappi-wordmark.jpg" alt="Rappi" /></div>;
 }
 
 function Stat({ title, value, caption, icon, tone }: { title: string; value: string; caption: string; icon: React.ReactNode; tone: string }) {
@@ -67,7 +68,7 @@ export default function App() {
   const [allowed, setAllowed] = useState(false);
   const [bounds, setBounds] = useState<Bounds>(demoBounds);
   const [data, setData] = useState<Dashboard | null>(null);
-  const [hours, setHours] = useState(24);
+  const [hours, setHours] = useState(0);
   const [custom, setCustom] = useState<Range | null>(null);
   const [dateOpen, setDateOpen] = useState(false);
   const [startDate, setStartDate] = useState(''); const [endDate, setEndDate] = useState('');
@@ -76,8 +77,9 @@ export default function App() {
   const [error, setError] = useState(''); const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState(''); const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState(''); const [signing, setSigning] = useState(false);
+  const [register, setRegister] = useState(false);
   const demo = loaded && !db;
-  const range = useMemo(() => custom || (bounds.last ? rangeFor(bounds.last, hours) : null), [custom, bounds.last, hours]);
+  const range = useMemo(() => custom || (bounds.last && bounds.first ? (hours === 0 ? { from: bounds.first, to: new Date(Date.parse(bounds.last) + 1000).toISOString() } : rangeFor(bounds.last, hours)) : null), [custom, bounds.first, bounds.last, hours]);
   const span = range ? (Date.parse(range.to) - Date.parse(range.from)) / 3600000 : hours;
   const bucket = bucketFor(span);
 
@@ -133,32 +135,23 @@ export default function App() {
     });
     return () => { active = false; };
   }, [db, allowed, revision]);
-  useEffect(() => {
-    if (demo) { setData(demoDashboard(hours)); return; }
-    if (!db || !allowed || !range) return;
-    let active = true; setLoading(true);
-    void db.rpc('availability_dashboard', { p_from: range.from, p_to: range.to, p_bucket: bucket })
-      .then(({ data, error }) => {
-        if (!active) return;
-        if (error) { setError('No se pudieron cargar las mediciones.'); setData(null); }
-        else { setData(data as Dashboard); setError(''); }
-        setLoading(false);
-      });
-    return () => { active = false; };
-  }, [demo, db, allowed, range, bucket, revision, hours]);
+  useEffect(() => { if (demo) setData(demoDashboard(hours || 264)); }, [demo, hours]);
 
   async function login(e: React.FormEvent) {
     e.preventDefault(); if (!db) return;
     setSigning(true); setLoginError('');
-    const { error } = await db.auth.signInWithPassword({ email, password });
-    if (error) setLoginError('No se pudo iniciar sesión. Revisa tus credenciales.');
+    const { error } = register
+      ? await db.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } })
+      : await db.auth.signInWithPassword({ email, password });
+    if (error) setLoginError(register ? 'No se pudo crear la cuenta. Revisa el correo y la contraseña.' : 'No se pudo iniciar sesión. Revisa tus credenciales.');
+    else if (register) setLoginError('Revisa tu correo para confirmar la cuenta y después inicia sesión.');
     setSigning(false);
   }
   function choosePeriod(h: number) { setHours(h); setCustom(null); setDateOpen(false); }
   function applyDates(e: React.FormEvent) {
     e.preventDefault();
-    const from = new Date(startDate + 'T00:00:00-05:00');
-    const end = new Date(endDate + 'T00:00:00-05:00'); end.setTime(end.getTime() + 86400000);
+    const from = new Date(startDate + 'T00:00:00Z');
+    const end = new Date(endDate + 'T00:00:00Z'); end.setTime(end.getTime() + 86400000);
     if (!Number.isFinite(+from) || !Number.isFinite(+end) || +end <= +from || +end - +from > 3650 * 86400000) {
       setError('Selecciona un intervalo válido de hasta 10 años.'); return;
     }
@@ -183,8 +176,8 @@ export default function App() {
         <button className="icon-button help" onClick={() => setSettings(true)} aria-label="Información de conexión"><CircleHelp size={20} /></button>
         {session && <button className="icon-button" onClick={() => void db?.auth.signOut()} aria-label="Cerrar sesión"><LogOut size={18} /></button>}</div></header>
       <div className="content">
-        <div className="page-heading"><div><div className="eyebrow"><span className="eyebrow-line" />MONITOREO DE OPERACIONES</div>
-          <h1>Disponibilidad de tiendas</h1><p>Monitorea la evolución de la métrica de disponibilidad y explora su historial.</p></div>
+        <div className="page-heading"><div><div className="eyebrow"><span className="eyebrow-line" />RAPPI MAKERS · MONITOREO</div>
+          <h1>Disponibilidad de tiendas</h1><p>Explora el monitoreo sintético, sus tendencias y las lecturas de origen.</p></div>
           <button className="ask-button" onClick={() => setChatOpen(true)}><Sparkles size={17} />Consultar IA</button></div>
         {demo && <div className="demo-banner"><SlidersHorizontal size={16} /><span>Vista de demostración. Configura Supabase para ver datos reales.</span>
           <button onClick={() => setSettings(true)}>Ver conexión <ArrowUpRight size={14} /></button></div>}
@@ -192,40 +185,21 @@ export default function App() {
           {session ? <><p>{loginError || 'Comprobando permisos…'}</p><button className="ask-button" onClick={() => void db.auth.signOut()}>Cerrar sesión</button></> :
           <form onSubmit={login}><input type="email" required placeholder="Correo electrónico" value={email} onChange={e => setEmail(e.target.value)} />
             <input type="password" required placeholder="Contraseña" value={password} onChange={e => setPassword(e.target.value)} />
-            <button className="ask-button" disabled={signing}>Iniciar sesión</button></form>}
+            <button className="ask-button" disabled={signing}>{register ? 'Crear cuenta' : 'Iniciar sesión'}</button>
+            <button type="button" className="date-button" onClick={() => { setRegister(v => !v); setLoginError(''); }}>
+              {register ? 'Ya tengo cuenta' : 'Crear cuenta'}</button></form>}
           {!session && loginError && <p className="error">{loginError}</p>}</div>}
         {error && <div className="notice error">{error}</div>}
-        <div className="section-bar"><div><div className="section-kicker">RESUMEN</div><h2>Vista general</h2></div>
+        <div className="section-bar"><div><div className="section-kicker">RESUMEN</div><h2>Explorar datos</h2></div>
           <div className="filter-wrap"><div className="periods">{periods.map(p => <button key={p.hours} className={!custom && hours === p.hours ? 'selected' : ''}
             onClick={() => choosePeriod(p.hours)}>{p.label}</button>)}</div>
             <button className={'date-button ' + (custom ? 'selected' : '')} onClick={() => setDateOpen(v => !v)}><CalendarDays size={16} />Fechas<ChevronDown size={14} /></button>
             {dateOpen && <form className="date-popover" onSubmit={applyDates}><strong>Intervalo personalizado</strong>
-              <label>Desde<input type="date" required value={startDate} onChange={e => setStartDate(e.target.value)} /></label>
-              <label>Hasta<input type="date" required value={endDate} onChange={e => setEndDate(e.target.value)} /></label>
+              <label>Desde (UTC)<input type="date" required value={startDate} onChange={e => setStartDate(e.target.value)} /></label>
+              <label>Hasta (UTC)<input type="date" required value={endDate} onChange={e => setEndDate(e.target.value)} /></label>
               <button className="ask-button">Aplicar</button></form>}</div></div>
-        <div className="stats-grid">
-          <Stat title="Última lectura" value={number(data?.latest?.value)} caption={data?.latest ? shortDate(data.latest.time) + ' · ' + clockTime(data.latest.time) : 'Sin lectura'} icon={<Zap size={19} />} tone="coral" />
-          <Stat title="Promedio" value={number(stats?.average)} caption="En el período seleccionado" icon={<Activity size={19} />} tone="teal" />
-          <Stat title="Máximo" value={number(stats?.maximum)} caption="Pico del período" icon={<ArrowUpRight size={19} />} tone="purple" />
-          <Stat title="Mediciones" value={number(stats?.samples)} caption="Lecturas únicas" icon={<Layers3 size={19} />} tone="blue" />
-        </div>
-        <div className="visual-grid"><Card className="chart-card"><div className="card-head"><div><div className="section-kicker">SERIE TEMPORAL</div><h2>Evolución de disponibilidad</h2>
-          <p>Promedio por {bucket === 'minute' ? 'minuto' : bucket === 'hour' ? 'hora' : 'día'} · hora de Colombia</p></div><div className="chart-icon"><TrendingUp size={19} /></div></div>
-          {chart.length ? <AreaChart className="area-chart" data={chart} index="label" categories={['Promedio']} colors={['teal']}
-            valueFormatter={number} showLegend={false} yAxisWidth={66} showAnimation={false} /> :
-            <div className="empty-chart">{loading ? 'Cargando mediciones…' : 'No hay mediciones para mostrar.'}</div>}
-          <div className="chart-footer"><span><i />Promedio</span><span><Clock3 size={14} />{titleRange}</span></div></Card>
-          <Card className="insight-card"><div className="section-kicker">DISTRIBUCIÓN</div><h2>Rango observado</h2>
-            <p>Valores extremos del intervalo</p><div className="range-item"><div className="range-icon high"><ArrowUpRight size={18} /></div><div><span>Máximo</span><strong>{number(stats?.maximum)}</strong></div></div>
-            <div className="range-track"><div /></div>
-            <div className="range-item"><div className="range-icon low"><ArrowDownRight size={18} /></div><div><span>Mínimo</span><strong>{number(stats?.minimum)}</strong></div></div>
-            <div className="insight-note"><Radio size={16} /><span>{demo ? 'Datos ilustrativos' : 'Actualización por eventos de Supabase'}</span></div></Card></div>
-        <Card className="activity-card"><div className="card-head"><div><div className="section-kicker">DETALLE</div><h2>Últimos intervalos</h2></div>
-          <span className="table-tag">{bucket === 'minute' ? 'Por minuto' : bucket === 'hour' ? 'Por hora' : 'Por día'}</span></div>
-          <div className="table-scroll"><table><thead><tr><th>Intervalo</th><th>Promedio</th><th>Mínimo</th><th>Máximo</th><th>Lecturas</th></tr></thead>
-            <tbody>{[...(data?.series || [])].reverse().slice(0, 5).map(b => <tr key={b.time}>
-              <td>{shortDate(b.time)} · {clockTime(b.time)}</td><td>{number(b.average)}</td><td>{number(b.minimum)}</td><td>{number(b.maximum)}</td><td>{number(b.samples)}</td></tr>)}</tbody></table></div></Card>
-        <footer>Rappi Makers · Trazabilidad <span><Check size={14} /> {demo ? 'Modo demostración' : 'Supabase'}</span></footer>
+        <Explorer db={db} allowed={allowed} demo={demo} data={data} range={range} revision={revision} />
+        <footer>Rappi Makers · Trazabilidad <span><Check size={14}/> {demo ? 'Demostración' : 'Supabase'}</span></footer>
       </div></main>
     <Chat key={session?.user.id || 'guest'} open={chatOpen} close={() => setChatOpen(false)} session={session} range={range} demo={demo || !allowed} />
     {settings && <div className="chat-backdrop centered" onClick={() => setSettings(false)}><div className="settings-card" onClick={e => e.stopPropagation()}>
