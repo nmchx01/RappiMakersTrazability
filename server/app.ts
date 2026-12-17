@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { answer, isPublicSupabaseKey, modelClient, sourceInEnglish, suspiciousQuestion, translateQuery, validRange, type Document, type Evidence } from './rag.js';
+import { answer, describeSummary, isPublicSupabaseKey, modelClient, sourceInEnglish, suspiciousQuestion, translateQuery, validRange, type Document, type Evidence } from './rag.js';
 import { trazyReply } from './trazy.js';
 
 export const app = express();
@@ -75,27 +75,27 @@ app.post('/api/chat', async (req, res) => {
     }
     const personalReply = trazyReply(question);
     if (personalReply) { res.json({ answer: personalReply, sources: [] }); return; }
-    const model = modelClient();
-    await indexRange(db, from, to, token);
-    const query = await translateQuery(question.trim(), model);
-    const [vector] = await embedTexts([query], token);
-    const [{ data: docs, error: searchError }, { data: summary, error: summaryError }] = await Promise.all([
-      db.rpc('match_availability_gte', { query_embedding: vector, p_from: from, p_to: to }),
-      db.rpc('availability_exploration', { p_from: from, p_to: to }),
-    ]);
-    if (searchError || summaryError) throw new Error('No se pudieron recuperar las fuentes.');
-    if (!docs?.length) {
-      res.json({ answer: 'No hay fuentes disponibles para ese intervalo.', sources: [] }); return;
-    }
+    const { data: summary, error: summaryError } = await db.rpc('availability_exploration', { p_from: from, p_to: to });
+    if (summaryError || !summary) throw new Error('No se pudo consultar el resumen.');
     const s = summary.stats;
-    const sources: Evidence[] = [{
+    const summarySource: Evidence = {
       id: 'interval-summary', period_start: from,
       content: 'Resumen del intervalo UTC ' + from + ' a ' + to + '. Lecturas ' + s.count +
         '. Promedio ' + s.average + '. Mínimo ' + s.minimum + '. Máximo ' + s.peak +
         '. Hora del máximo UTC ' + summary.peak_time + '. Lecturas en cero ' + s.zeros +
         '. Porcentaje bajo el 10 % del pico ' + s.low_pct + ' %. Porcentaje alto ' + s.high_pct +
         ' %. Intervalos con separación mayor de un minuto ' + summary.gaps + '.',
-    }, ...(docs as Document[]).map(({ id, period_start, content }) => ({ id, period_start, content }))];
+    };
+    const direct = describeSummary(question, summary, from, to);
+    if (direct) { res.json({ answer: direct, sources: s.count ? [summarySource] : [] }); return; }
+    if (!s.count) { res.json({ answer: 'No hay lecturas en el período seleccionado. Prueba con otro intervalo.', sources: [] }); return; }
+    const model = modelClient();
+    await indexRange(db, from, to, token);
+    const query = await translateQuery(question.trim(), model);
+    const [vector] = await embedTexts([query], token);
+    const { data: docs, error: searchError } = await db.rpc('match_availability_gte', { query_embedding: vector, p_from: from, p_to: to });
+    if (searchError) throw new Error('No se pudieron recuperar las fuentes.');
+    const sources: Evidence[] = [summarySource, ...((docs || []) as Document[]).map(({ id, period_start, content }) => ({ id, period_start, content }))];
     const result = await answer(question.trim(), sources, model);
     res.json({ answer: result, sources });
   } catch (error) {
