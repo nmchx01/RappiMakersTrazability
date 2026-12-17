@@ -221,7 +221,7 @@ export default function App() {
       </div></main>
     <Chat key={session?.user.id || 'guest'} open={chatOpen} close={() => setChatOpen(false)} session={session} range={range} demo={demo || !allowed} />
     <button className="assistant-float" onClick={() => setChatOpen(true)} aria-label="Abrir asistente de datos">
-      <AssistantAnimation /><span>Asistente</span></button>
+      <span className="assistant-animation" aria-hidden="true"><AssistantAnimation /></span><span>Asistente</span></button>
     {settings && <div className="chat-backdrop centered" onClick={() => setSettings(false)}><div className="settings-card" onClick={e => e.stopPropagation()}>
       <button className="icon-button close" onClick={() => setSettings(false)} aria-label="Cerrar"><X size={20} /></button>
       <div className="assistant-icon"><Database size={21} /></div><h2>Conexión de datos</h2>

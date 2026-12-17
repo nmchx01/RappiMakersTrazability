@@ -20,7 +20,9 @@
 .assistant-float { position: fixed; right: 24px; bottom: 23px; z-index: 12; display: flex; align-items: center;
   gap: 6px; border: 1px solid #ffd0ad; border-radius: 40px; background: #fff; color: #b63b00;
   box-shadow: 0 5px 20px #6e2e0030; padding: 3px 15px 3px 4px; font-weight: 600; font-size: 13px; }
-.assistant-float canvas { width: 57px; height: 57px; border-radius: 50%; background: #fff3e7; }
+.assistant-animation { display: grid; place-items: center; width: 54px; height: 54px; flex: 0 0 54px;
+  overflow: hidden; border-radius: 50%; background: #fff3e7; }
+.assistant-animation > div, .assistant-animation canvas { width: 54px !important; height: 54px !important; }
 .assistant-float:hover { box-shadow: 0 6px 24px #a43a0040; transform: translateY(-2px); }
 .message p { white-space: pre-wrap; }
 @media (prefers-reduced-motion: reduce) { .assistant-float { transform: none !important; } }
