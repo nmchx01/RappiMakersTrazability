@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AreaChart, BarChart } from '@tremor/react';
 import { Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, Database, Download,
   Gauge, Search, TimerOff } from 'lucide-react';
@@ -46,6 +46,12 @@ export default function Explorer({ db, allowed, range, revision }: {
   const [query, setQuery] = useState(''); const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all'); const [page, setPage] = useState(0);
   const [records, setRecords] = useState<Page>({ count: 0, rows: [] });
+  const recordsHeading = useRef<HTMLHeadingElement>(null);
+  function goToPage(next: number) {
+    setPage(next);
+    recordsHeading.current?.focus({ preventScroll: true });
+    recordsHeading.current?.scrollIntoView({ block: 'start' });
+  }
   const [exporting, setExporting] = useState(false);
   const rangeKey = range ? range.from + '/' + range.to : '';
   useEffect(() => {
@@ -146,7 +152,7 @@ export default function Explorer({ db, allowed, range, revision }: {
       </> : <div className="empty-state">No hay datos para este intervalo.</div>}
     </div>}
     {tab === 'records' && <div role="tabpanel" className="explore-card records-card"><div className="explore-head"><div>
-      <div className="section-kicker">DATOS DE ORIGEN</div><h2>Registros de disponibilidad</h2><p>Consulta y descarga las lecturas del intervalo.</p></div></div>
+      <div className="section-kicker">DATOS DE ORIGEN</div><h2 ref={recordsHeading} tabIndex={-1}>Registros de disponibilidad</h2><p>Consulta y descarga las lecturas del intervalo.</p></div></div>
       <div className="record-tools"><label className="search-field"><Search size={17}/><input placeholder="Buscar fecha o archivo…" value={query} onChange={e => setQuery(e.target.value)} /></label>
         <select aria-label="Estado" value={status} onChange={e => { setStatus(e.target.value); setPage(0); }}><option value="all">Todos los estados</option>
           <option value="zero">Caída total</option><option value="low">Bajo</option><option value="normal">Normal</option></select>
@@ -159,8 +165,8 @@ export default function Explorer({ db, allowed, range, revision }: {
             <td className="source-cell">{r.source_files.join(' · ')}</td></tr>;
         })}</tbody></table></div>
       <nav className="pager" aria-label="Navegación de registros"><span aria-live="polite">Página {page + 1} de {Math.max(1, Math.ceil(records.count / 50))}</span>
-        <button disabled={page === 0} onClick={() => setPage(p => p-1)}>Anterior</button>
-        <button disabled={(page+1)*50 >= records.count} onClick={() => setPage(p => p+1)}>Siguiente</button></nav>
+        <button disabled={page === 0} onClick={() => goToPage(page - 1)}>Anterior</button>
+        <button disabled={(page+1)*50 >= records.count} onClick={() => goToPage(page + 1)}>Siguiente</button></nav>
     </div>}
   </section>;
 }
