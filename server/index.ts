@@ -2,14 +2,14 @@ import 'dotenv/config';
 import express from 'express';
 import { createClient } from '@supabase/supabase-js';
 import { resolve } from 'node:path';
-import { answer, embed, validRange, type Document } from './rag';
+import { answer, embed, isPublicSupabaseKey, validRange, type Document } from './rag';
 
 const app = express();
 app.disable('x-powered-by');
 app.use(express.json({ limit: '16kb' }));
 const url = process.env.SUPABASE_URL;
 const key = process.env.SUPABASE_ANON_KEY;
-const configured = Boolean(url && key && !url.includes('YOUR_PROJECT') && !key.includes('YOUR_'));
+const configured = Boolean(url && isPublicSupabaseKey(key) && !url.includes('YOUR_PROJECT'));
 const client = (token?: string) => createClient(url!, key!, {
   auth: { persistSession: false, autoRefreshToken: false },
   global: token ? { headers: { Authorization: 'Bearer ' + token } } : undefined,

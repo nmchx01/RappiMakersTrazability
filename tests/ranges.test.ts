@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validRange } from '../server/rag';
+import { isPublicSupabaseKey, validRange } from '../server/rag';
 import { bucketFor, rangeFor } from '../src/types';
 
 test('valida intervalos y rechaza fechas inválidas', () => {
@@ -17,4 +17,11 @@ test('ventana relativa termina después de la última lectura', () => {
   assert.equal(bucketFor(1), 'minute');
   assert.equal(bucketFor(24), 'hour');
   assert.equal(bucketFor(720), 'day');
+});
+test('solo acepta claves públicas de Supabase para el navegador', () => {
+  const jwt = (role: string) => 'header.' + Buffer.from(JSON.stringify({ role })).toString('base64url') + '.signature';
+  assert.equal(isPublicSupabaseKey(jwt('anon')), true);
+  assert.equal(isPublicSupabaseKey('sb_publishable_example'), true);
+  assert.equal(isPublicSupabaseKey(jwt('service_role')), false);
+  assert.equal(isPublicSupabaseKey('sb_secret_example'), false);
 });

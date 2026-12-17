@@ -1,5 +1,14 @@
 export type Document = { id: string; period_start: string; content: string; similarity: number };
 
+export function isPublicSupabaseKey(key: string | undefined): boolean {
+  if (!key) return false;
+  if (key.startsWith('sb_publishable_')) return true;
+  try {
+    const payload = JSON.parse(Buffer.from(key.split('.')[1], 'base64url').toString('utf8'));
+    return payload.role === 'anon';
+  } catch { return false; }
+}
+
 export function validRange(from: unknown, to: unknown): from is string {
   if (typeof from !== 'string' || typeof to !== 'string') return false;
   const a = Date.parse(from), b = Date.parse(to);

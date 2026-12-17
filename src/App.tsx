@@ -84,7 +84,10 @@ export default function App() {
   useEffect(() => {
     let active = true;
     fetch('/api/config').then(r => r.json()).then((c: Config) => {
-      if (active && c.url && c.anonKey) setDb(createClient(c.url, c.anonKey));
+      if (active && c.url && c.anonKey) {
+        setBounds({ first: null, last: null, count: 0 });
+        setDb(createClient(c.url, c.anonKey));
+      }
     }).catch(() => { if (active) setError('No se pudo conectar al servidor.'); }).finally(() => { if (active) setLoaded(true); });
     return () => { active = false; };
   }, []);
@@ -96,7 +99,11 @@ export default function App() {
     return () => { active = false; sub.subscription.unsubscribe(); };
   }, [db]);
   useEffect(() => {
-    if (!db || !session) { setAllowed(false); return; }
+    if (!db || !session) {
+      setAllowed(false);
+      if (db) { setData(null); setBounds({ first: null, last: null, count: 0 }); setCustom(null); }
+      return;
+    }
     let active = true;
     void db.rpc('availability_access').then(({ data, error }) => {
       if (!active) return;
@@ -220,7 +227,7 @@ export default function App() {
               <td>{shortDate(b.time)} · {clockTime(b.time)}</td><td>{number(b.average)}</td><td>{number(b.minimum)}</td><td>{number(b.maximum)}</td><td>{number(b.samples)}</td></tr>)}</tbody></table></div></Card>
         <footer>Rappi Makers · Trazabilidad <span><Check size={14} /> {demo ? 'Modo demostración' : 'Supabase'}</span></footer>
       </div></main>
-    <Chat open={chatOpen} close={() => setChatOpen(false)} session={session} range={range} demo={demo || !allowed} />
+    <Chat key={session?.user.id || 'guest'} open={chatOpen} close={() => setChatOpen(false)} session={session} range={range} demo={demo || !allowed} />
     {settings && <div className="chat-backdrop centered" onClick={() => setSettings(false)}><div className="settings-card" onClick={e => e.stopPropagation()}>
       <button className="icon-button close" onClick={() => setSettings(false)} aria-label="Cerrar"><X size={20} /></button>
       <div className="assistant-icon"><Database size={21} /></div><h2>Conexión de datos</h2>
